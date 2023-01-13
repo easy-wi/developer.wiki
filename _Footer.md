@@ -1,0 +1,2 @@
+- [Game Root Server Installation](https://github.com/easy-wi/developer/wiki/Game-Root-Server---Installation)
+- [Voice Root Server Installation](https://github.com/easy-wi/developer/wiki/Voice-Root-Server---Installation)
