@@ -1,2 +1,4 @@
 - [Game Root Server Installation](https://github.com/easy-wi/developer/wiki/Game-Root-Server---Installation)
 - [Voice Root Server Installation](https://github.com/easy-wi/developer/wiki/Voice-Root-Server---Installation)
+- [Web Interface Installation](https://github.com/easy-wi/developer/wiki/Web-Interface-Installation)
+- [Image Server Installation](https://github.com/easy-wi/developer/wiki/Image-Server---Installation)
