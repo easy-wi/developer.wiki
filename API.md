@@ -393,3 +393,577 @@ As an answer you get a list like e.g.
   </server>
 </gserver>
 ```
+
+# MySQL
+
+## General
+
+The post parameter *type* must be *mysql*.
+
+## Commands
+
+### command
+
+
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE mysql>
+<mysql>
+  <action>(add|del|mod)</action>
+  <identify_user_by>(username|user_externalid|email|user_localid)</identify_user_by>
+  <identify_server_by>(server_local_id|server_external_id)</identify_server_by>
+  <username>optional</username>
+  <email>optional</email>
+  <user_localid>optional</user_localid>
+  <user_externalid>optional</user_externalid>
+  <server_external_id>optional</server_external_id>
+  <server_local_id>optional</server_local_id>
+  <active>(Y|N)</active>
+  <manage_host_table>(Y|N)optional</manage_host_table>
+</mysql>
+```
+
+### Answer
+
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE mysql>
+<mysql>
+  <action>(success|fail)</action>
+  <identify_user_by>(username|user_externalid|email|user_localid)</identify_user_by>
+  <identify_server_by>(server_local_id|server_external_id)</identify_server_by>
+  <username>optional</username>
+  <email>optional</email>
+  <user_localid>optional</user_localid>
+  <user_externalid>optional</user_externalid>
+  <server_external_id>optional</server_external_id>
+  <server_local_id>generated</server_local_id>
+  <active>(Y|N)</active>
+  <manage_host_table>(Y|N)</manage_host_table>
+  <errors>optional</errors>
+</mysql>
+```
+
+# Protection Check
+
+## General
+
+If you want to include a query on whether a game server is running in protection mode on your website, the recommended method is a REST call. You create your own form that requests the server status with a GET request from the `protectioncheck.php` and represents the response to the user. The two GET parameters are `ip` for the server IP and `po` for the server port. A complete query therefore looks like this:
+
+
+```sh
+curl https://webinterface.domain.tld/protectioncheck.php?ip=11.111.11.111&amp;po=27015&amp;gamestring=xml
+```
+
+## Form
+First, you need a form where the user can enter the server data. First, you have to decide whether you want IP and port to be entered together or separately.
+
+Since most users understand the input IP:Port as the server IP and do not know the difference between IP and port, it makes sense to allow a common input. So that the user knows what to enter, it makes sense to give an example by specifying an IP and a port with HTML.
+
+```html
+<form action="meinphpdokument.php" method="post">
+<table>
+ <tr>
+  <td><input type="text" name="serveraddress" value="11.111.11.111:27015" required="required" maxlength="22" /></td>
+  <td><input type="submit" value="Check"/></td>
+ </tr>
+</table>
+</form>
+```
+
+## Form evaluation
+In the first step, it is checked whether data has been sent to the form via POST. In the second step, the address is broken down into IP and port and checked to see if it is actually an IP and port. If validation was successful, the status of the protection mode is queried from the panel and displayed to the user. If you also want to use graphics, you can take a look at an example in the protection.tpl.
+
+
+```php
+<?php
+
+$fail=0;
+
+if (isset($_POST['adresse'])) {
+  $adresse=explode(":", $_POST['adresse']);
+
+  if(isset($adresse['0']) and filter_var($adresse['0'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) and preg_match("/^(0|([1-9]\d{0,3}|[1-5]\d{4}|[6][0-5][0-5]([0-2]\d|[3][0-5])))$/", $adresse['1'])){
+    $ip=$adresse['0'];
+    $port=$adresse['1'];
+  } else {
+    $fail=1;
+  }
+
+} else {
+  $fail=1;
+}
+
+if ($fail == '0') {
+  libxml_set_streams_context(stream_context_create(array('http'=>array('user_agent'=>'PHP libxml agent',null))));
+  $xml = simplexml_load_file("https://webinterface.domain.tld/protectioncheck.php?ip=$ip&amp;po=$port&amp;gamestring=xml");
+  echo $xml->hostname.'</br>';
+  echo $xml->gametype.'</br>';
+  echo $xml->map.'</br>';
+  echo $xml->numplayers.'</br>';
+  echo $xml->maxplayers.'</br>';
+  echo $xml->protection.'</br>';
+
+  foreach ($xml->actions->action as $action) {
+   echo $action->time.' '.$action->log.'</br>';
+  }
+}
+```
+
+
+## Complete example
+
+```php
+<?php
+if (isset($_POST['adresse'])) {
+ $fail=0;
+ $adresse=explode(":", $_POST['adresse']);
+ if(isset($adresse['0']) and filter_var($adresse['0'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) and preg_match("/^(0|([1-9]\d{0,3}|[1-5]\d{4}|[6][0-5][0-5]([0-2]\d|[3][0-5])))$/", $adresse['1'])){
+  $ip=$adresse['0'];
+  $port=$adresse['1'];
+ } else {
+  $fail=1;
+ }
+ if ($fail == '0') {
+  // Wenn man nur ja, oder nein braucht dann so:
+  $status=file_get_contents("https://webinterface.domain.tld/protectioncheck.php?ip=$ip&amp;po=$port");
+ } else {
+  echo "formular";
+  if ( $status == 'yes' ) {
+   echo "Server ist gesch&uuml;tzt";
+  } else if ( $status == 'no' ) {
+   echo "Server ist ungesch&uuml;tzt";
+  } else if ( $status == 'unknown' ) {
+   echo "Ein Server mit dieser IP wurde nicht gefunden bitte versuche es erneut:";
+  }
+ } else {
+  echo "hier das Formular ausgeben";
+ }
+ // Wenn man mehr Statusinformationen und ein Log m&ouml;chte:
+ libxml_set_streams_context(stream_context_create(array('http'=>array('user_agent'=>'PHP libxml agent',null))));
+ $xml = simplexml_load_file("https://webinterface.domain.tld/protectioncheck.php?ip=$ip&amp;po=$port&amp;gamestring=xml");
+ if ($xml != 'unknown') {
+  echo $xml->hostname.'</br>';
+  echo $xml->gametype.'</br>';
+  echo $xml->map.'</br>';
+  echo $xml->numplayers.'</br>';
+  echo $xml->maxplayers.'</br>';
+  echo $xml->protection.'</br>';
+  if ($xml->psince != '0000:00:00') {
+   echo $xml->psince.'</br>';
+  }
+  foreach ($xml->actions->action as $action) {
+   echo $action->time.' '.$action->log.'</br>';
+  }
+ }
+} else {
+?>
+<form action="meinphpdokument.php" method="post">
+<table>
+ <tr>
+  <td><input type="text" name="serveraddress" value="11.111.11.111:27015" required="required" maxlength="22" /></td>
+  <td><input type="submit" value="Check"/></td>
+ </tr>
+</table>
+</form>
+<?php
+}
+```
+
+
+# Rental Server
+## General
+If you want to handle the rental through a different website than the Easy-Wi form, you can use the XML API.
+
+When making the request, you must send the POST value w=gs for Game Server and w=vo for Teamspeak 3 Server. If it is not sent, the response is a list of all rental servers including their status
+
+In contrast to the other API functions, lend.php is to be addressed instead of api.php.
+
+## User IP in use
+To prevent a user from renting multiple servers at the same time, there is an IP block. Whether a server has already been rented out with an IP can be queried as follows:
+
+```php
+<?php
+
+$host = 'wi.yourdomain.tld';
+$path = '/lend.php';
+$user = 'user';
+$pwd = 'test123';
+$postxml = <<<XML
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<startserver>
+  <userip>1.1.1.1</userip>
+</startserver>
+XML;
+
+$data = 'pwd='.urlencode($pwd).'&amp;user='.$user.'&amp;w=gs&amp;xml=1&amp;ipblocked='.urlencode(base64_encode($postxml));
+$useragent=$_SERVER['HTTP_HOST'];
+$fp = @fsockopen($host, 80, $errno, $errstr, 30);
+$buffer="";
+
+if ($fp) {
+  $send = "POST ".$path." HTTP/1.1\r\n";
+  $send .= "Host: ".$host."\r\n";
+  $send .="User-Agent: $useragent\r\n";
+  $send .= "Content-Type: application/x-www-form-urlencoded; charset=utf-8\r\n";
+  $send .= "Content-Length: ".strlen($data)."\r\n";
+  $send .= "Connection: Close\r\n\r\n";
+  $send .= $data;
+  fwrite($fp, $send); 
+  while (!feof($fp)) {
+    $buffer .= fgets($fp, 1024);
+  }
+  fclose($fp);
+}
+
+list($header,$response)=explode("\r\n\r\n",$buffer);
+list($xml)=(preg_split("/([\w]{1,}[\r\n]|[\w]{1,}[\r\n][\r\n]|[\r\n][\w]{1,})/",$response,-1,PREG_SPLIT_NO_EMPTY));
+
+print_r($xml);
+```
+If the IP is blocked, it will respond with the string "notblocked". If the user has already borrowed a server that is still running, then an XML string is output. In the case of Teamspeak 3 servers, the initial admin token is listed under `<rcon></rcon>`.
+
+```php
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<startserver>
+  <status>stillrunning</status>
+  <ip>1.1.1.1</ip>
+  <port>27015</port>
+  <slots>10</slots>
+  <lendtime>60</lendtime>
+  <rcon>AHSDasd</rcon>
+  <password>Kdagajs</password>
+  <timeleft>12</timeleft>
+</startserver>
+```
+
+## Rental status
+
+The current rental situation can be inquired as follows:
+
+```php
+<?php
+$host = 'wi.yourdomain.tld';
+$path = '/lend.php';
+$user = 'user';
+$pwd = 'test123';
+$data = 'pwd='.urlencode($pwd).'&amp;user='.$user.'&amp;xml=1&amp;w=gs';
+$useragent=$_SERVER['HTTP_HOST'];
+$fp = @fsockopen($host, 80, $errno, $errstr, 30);
+
+$buffer="";
+
+if ($fp) {
+  $send = "POST ".$path." HTTP/1.1\r\n";
+  $send .= "Host: ".$host."\r\n";
+  $send .="User-Agent: $useragent\r\n";
+  $send .= "Content-Type: application/x-www-form-urlencoded; charset=utf-8\r\n";
+  $send .= "Content-Length: ".strlen($data)."\r\n";
+  $send .= "Connection: Close\r\n\r\n";
+  $send .= $data;
+  fwrite($fp, $send); 
+  while (!feof($fp)) {
+    $buffer .= fgets($fp, 1024);
+  }
+  fclose($fp);
+}
+
+list($header,$response)=explode("\r\n\r\n",$buffer);
+list($xml)=(preg_split("/([\w]{1,}[\r\n]|[\w]{1,}[\r\n][\r\n]|[\r\n][\w]{1,})/",$response,-1,PREG_SPLIT_NO_EMPTY));
+
+print_r($xml);
+```
+
+For example, the XML response to this request is:
+
+```php
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<status>
+  <demoupload>N</demoupload>
+  <nextfree>18</nextfree>
+  <nextcheck>4</nextcheck>
+  <mintime>20</mintime>
+  <maxtime>120</maxtime>
+  <timesteps>20</timesteps>
+  <minplayer>2</minplayer>
+  <maxplayer>12</maxplayer>
+  <playersteps>2</playersteps>
+  <rcon>AAAOwJgDGz</rcon>
+  <password>jvixn8ophU</password>
+  <games>
+    <css>
+      <free>1</free>
+      <total>2</total>
+    </css>
+    <dods>
+      <free>1</free>
+      <total>1</total>
+    </dods>
+  </games>
+</status>
+```
+
+
+## Lend Game Server
+
+To lend a server, the following string must be sent:
+```php
+<?php
+$host = 'wi.yourdomain.tld';
+$path = '/lend.php';
+$user = 'user';
+$pwd = 'test123';
+$postxml = <<<XML
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<startserver>
+  <userip>1.1.1.1</userip>
+  <game>css</game>
+  <slots>12</slots>
+  <lendtime>20</lendtime>
+  <rcon>JHAsdk</rcon>
+  <password>LJAsdzg</password>
+  <ftpuploadpath>ftp://username:password@1.1.1.1@21/demos</ftpuploadpath>
+</startserver>
+XML;
+
+$data = 'pwd='.urlencode($pwd).'&amp;user='.$user.'&amp;xml=1&amp;w=gs&amp;game='.urlencode(base64_encode($postxml));
+$useragent=$_SERVER['HTTP_HOST'];
+$fp = @fsockopen($host, 80, $errno, $errstr, 30);
+
+$buffer="";
+
+if ($fp) {
+  $send = "POST ".$path." HTTP/1.1\r\n";
+  $send .= "Host: ".$host."\r\n";
+  $send .="User-Agent: $useragent\r\n";
+  $send .= "Content-Type: application/x-www-form-urlencoded; charset=utf-8\r\n";
+  $send .= "Content-Length: ".strlen($data)."\r\n";
+  $send .= "Connection: Close\r\n\r\n";
+  $send .= $data;
+  fwrite($fp, $send); 
+  while (!feof($fp)) {
+    $buffer .= fgets($fp, 1024);
+  }
+  fclose($fp);
+}
+
+list($header,$response)=explode("\r\n\r\n",$buffer);
+list($xml)=(preg_split("/([\w]{1,}[\r\n]|[\w]{1,}[\r\n][\r\n]|[\r\n][\w]{1,})/",$response,-1,PREG_SPLIT_NO_EMPTY));
+
+print_r($xml);
+```
+
+If another user was faster in the meantime and now all game servers are taken, the string `tooslow` will be returned. If the requested server could be lent, then the answer is the same as for the query whether the IP is blocked:
+
+```xml
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<startserver>
+  <status>started</status>
+  <ip>1.1.1.1</ip>
+  <port>27015</port>
+  <slots>10</slots>
+  <lendtime>60</lendtime>
+  <rcon>AHSDasd</rcon>
+  <password>Kdagajs</password>
+  <timeleft>59</timeleft>
+</startserver>
+```
+
+# Voice servers
+
+## General
+
+The post parameter **type** must be **voice**.
+
+## Commands
+
+### command
+
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE voice>
+<voice>
+  <action>(add|del|mod|ls)</action>
+  <private>(Y|N)</private>
+  <port>optional</port>
+  <active>(Y|N)</active>
+  <address>optional</address>
+  <max_download_total_bandwidth>optional</max_download_total_bandwidth>
+  <max_upload_total_bandwidth>optional</max_upload_total_bandwidth>
+  <maxtraffic>optional</maxtraffic>
+  <forcebanner>optional(Y|N)</forcebanner>
+  <forcebutton>optional(Y|N)</forcebutton>
+  <forceservertag>optional(Y|N)</forceservertag>
+  <forcewelcome>optional(Y|N)</forcewelcome>
+  <lendserver>optional(Y|N)</lendserver>
+  <backup>optional(Y|N)</backup>
+  <identify_server_by>(server_local_id|server_external_id)</identify_server_by>
+  <shorten>ts3</shorten>
+  <slots>required</slots>
+  <server_external_id>optional</server_external_id>
+  <server_local_id>optional</server_local_id>
+  <master_server_id>optional</master_server_id>
+  <master_server_external_id>optional</master_server_external_id>
+  <identify_user_by>(username|user_externalid|user_localid|email)</identify_user_by>
+  <user_localid>optional</user_localid>
+  <user_externalid>optional</user_externalid>
+  <username>optional</username>
+  <flexSlots>optional(Y|N)</flexSlots>
+  <flexSlotsFree>optional</flexSlotsFree>
+  <flexSlotsPercent>optional</flexSlotsPercent>
+  <tsdns>optional(Y|N)</tsdns>
+  <dns>optional</dns>
+  <errors></errors>
+</voice>
+```
+
+
+### Answer (mod|del|add)
+
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE voice>
+<voice>
+  <action>(success|fail)</action>
+  <private>(Y|N)</private>
+  <port>optional</port>
+  <active>(Y|N)</active>
+  <address>optional</address>
+  <max_download_total_bandwidth>optional</max_download_total_bandwidth>
+  <max_upload_total_bandwidth>optional</max_upload_total_bandwidth>
+  <maxtraffic>optional</maxtraffic>
+  <forcebanner>optional(Y|N)</forcebanner>
+  <forcebutton>optional(Y|N)</forcebutton>
+  <forceservertag>optional(Y|N)</forceservertag>
+  <forcewelcome>optional(Y|N)</forcewelcome>
+  <lendserver>optional(Y|N)</lendserver>
+  <backup>optional(Y|N)</backup>
+  <identify_server_by>(server_local_id|server_external_id)</identify_server_by>
+  <shorten>ts3</shorten>
+  <slots>required</slots>
+  <server_external_id>optional</server_external_id>
+  <server_local_id>optional</server_local_id>
+  <master_server_id>optional</master_server_id>
+  <master_server_external_id>optional</master_server_external_id>
+  <identify_user_by>(username|user_externalid|user_localid|email)</identify_user_by>
+  <user_localid>optional</user_localid>
+  <user_externalid>optional</user_externalid>
+  <username>optional</username>
+  <flexSlots>optional(Y|N)</flexSlots>
+  <flexSlotsFree>optional</flexSlotsFree>
+  <flexSlotsPercent>optional</flexSlotsPercent>
+  <tsdns>optional(Y|N)</tsdns>
+  <dns>optional</dns>
+  <errors></errors>
+</voice>
+```
+
+
+### Answer ls
+
+ls is used to display the details of a virtual TS3 server. The answer is:
+
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE voice>
+<voice>
+  <id>123</id>
+  <active>Y</active>
+  <backup>Y</backup>
+  <lendserver>N</lendserver>
+  <userid>1</userid>
+  <masterserver>44</masterserver>
+  <ip>1.1.1.1</ip>
+  <port>9987</port>
+  <slots>50</slots>
+  <initialpassword></initialpassword>
+  <password>N</password>
+  <forcebanner>N</forcebanner>
+  <forcebutton>N</forcebutton>
+  <forceservertag>N</forceservertag>
+  <forcewelcome>N</forcewelcome>
+  <max_download_total_bandwidth>65536</max_download_total_bandwidth>
+  <max_upload_total_bandwidth>65536</max_upload_total_bandwidth>
+  <localserverid>1</localserverid>
+  <serverCreated></serverCreated>
+  <queryName></queryName>
+  <queryNumplayers>0</queryNumplayers>
+  <dns></dns>
+  <usedslots>0</usedslots>
+  <uptime>628966</uptime>
+  <maxtraffic>2048</maxtraffic>
+  <filetraffic>2</filetraffic>
+  <lastfiletraffic>2</lastfiletraffic>
+  <notified>0</notified>
+  <externalID>0</externalID>
+  <jobPending>N</jobPending>
+  <resellerid>0</resellerid>
+  <queryUpdatetime>2012-12-02 18:31:36</queryUpdatetime>
+  <queryPassword>N</queryPassword>
+  <queryMaxplayers>50</queryMaxplayers>
+</voice>
+```
+
+## List master servers
+
+### List command
+
+In order to display the entered TS3 master server including occupancy, you send the following:
+
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE server>
+<server>
+  <action>ls</action>
+</server>
+```
+
+
+### Answer
+
+As an answer you get a list like e.g.
+
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE voice>
+<voice>
+  <server>
+    <id>42</id>
+    <usedns>Y</usedns>
+    <ssh2ip>1.1.1.1</ssh2ip>
+    <usedns>Y</usedns>
+    <serverpercent>20.0000</serverpercent>
+    <maxserver>10</maxserver>
+    <installedserver>2</installedserver>
+    <maxslots>512</maxslots>
+    <installedslots>100</installedslots>
+    <uslots>0</uslots>
+    <defaultname>My Voiceserver</defaultname>
+    <defaultwelcome>Voiceserver</defaultwelcome>
+    <defaulthostbanner_url>http://test.de/</defaulthostbanner_url>
+    <defaulthostbanner_gfx_url>http://test.de/test.jpg</defaulthostbanner_gfx_url>
+    <defaulthostbutton_tooltip>This is a test</defaulthostbutton_tooltip>
+    <defaulthostbutton_url>http://test.de/</defaulthostbutton_url>
+    <defaulthostbutton_gfx_url>http://test.de/test.jpg</defaulthostbutton_gfx_url>
+  </server>
+  <server>
+    <id>60</id>
+    <usedns>Y</usedns>
+    <ssh2ip>2.2.2.2</ssh2ip>
+    <usedns>Y</usedns>
+    <serverpercent>0.0000</serverpercent>
+    <maxserver>10</maxserver>
+    <installedserver>0</installedserver>
+    <maxslots>512</maxslots>
+    <installedslots>0</installedslots>
+    <uslots>0</uslots>
+    <defaultname>My Voiceserver</defaultname>
+    <defaultwelcome>Voiceserver</defaultwelcome>
+    <defaulthostbanner_url>http://test.de/</defaulthostbanner_url>
+    <defaulthostbanner_gfx_url>http://test.de/test.jpg</defaulthostbanner_gfx_url>
+    <defaulthostbutton_tooltip>This is a test</defaulthostbutton_tooltip>
+    <defaulthostbutton_url>http://test.de/</defaulthostbutton_url>
+    <defaulthostbutton_gfx_url>http://test.de/test.jpg</defaulthostbutton_gfx_url>
+  </server>
+</voice>
+```
