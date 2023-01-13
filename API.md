@@ -1,5 +1,5 @@
 # General
-After creating a user with a password and allowing their web server's IP(s) in the [API settings](https://chat.openai.com/de/admin/jobs-api/api-einstellungen/), the API can be used.
+After creating a user with a password and allowing their web server's IP(s) in the API settings, the API can be used.
 
 Users and servers can be identified by their internal and external IDs. The internal one is always an integer, the external one can be a string with up to 255 characters.
 
