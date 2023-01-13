@@ -1,5 +1,3 @@
-# Web Interface
-
 ## Introduction
 
 Easy-WI has an installer that lets you set up a bare Root or V-Server from scratch. If you already have a Webspace with MySQL or MariaDB, skip the first part and go straight to [Web Installer](#web-installer).
