@@ -5,7 +5,7 @@ Users and servers can be identified by their internal and external IDs. The inte
 
 For servers, the host with the lowest occupancy is automatically determined and selected. When assigning ports, the default port is counted and then added until a free one is found. If multiple IPs are available, the IP with the lowest port occupancy is taken.
 
-The API generally does not delete users and servers. Instead, so-called <a href="/de/rest-api-jobs/">jobs</a> are written to the database, which are then processed one by one via cronjobs.
+The API generally does not delete users and servers. Instead, so-called "jobs" are written to the database, which are then processed one by one via cronjobs.
 
 ## Example Code
 Data is sent to the API via a POST request. The username, password, action type, and XML string must be sent separately. To avoid problems with firewalls such as mod_security2, the XML string is url- and base64 encoded.
